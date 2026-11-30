@@ -13,6 +13,11 @@ npm run dev
 
 Open the app and wait for **Linked**. Until the reads land, the desk shows its last card.
 
+```bash
+npm run typecheck
+npm run build
+```
+
 ## Desk
 
 | Section | What it does |
@@ -23,3 +28,9 @@ Open the app and wait for **Linked**. Until the reads land, the desk shows its l
 | Trace | Search the tape and pin a desk address |
 
 EVM cost is execution gas only. Rollups also pay a data fee this desk does not read.
+
+## Auth
+
+Controlled by `VITE_AUTH_ENABLED`. When set to `"false"` (common in the template), the desk uses a shared dev user. For real sign-in, omit the flag or set it to anything else and provide broker / Better Auth env vars.
+
+See `CLONE_STATUS.md` for the module inventory.
