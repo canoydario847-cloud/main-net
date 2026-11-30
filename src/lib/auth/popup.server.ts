@@ -66,3 +66,80 @@ export function buildPopupAuthUrl(providerId: string, callbackURL: string): stri
   url.searchParams.set("callbackURL", callbackURL);
   return url.toString();
 }
+
+/**
+ * Entry point used by the Vite `authPopupPlugin` middleware.
+ *
+ * Flow:
+ * 1. First hit with `?providerId=…` → 302 to the OAuth authorize URL (broker).
+ * 2. Return from broker with session token (query or cookie) → completion HTML
+ *    that postMessages the bearer to the opener and closes the popup.
+ *
+ * Outside a real broker environment this still returns a completion page so the
+ * UI can recover instead of hanging on a blank popup.
+ */
+export async function handleAuthPopupRequest(request: Request): Promise<Response> {
+  const url = new URL(request.url);
+  const origin = url.origin;
+  const providerId = url.searchParams.get("providerId");
+  const token =
+    url.searchParams.get("token") ||
+    url.searchParams.get("access_token") ||
+    null;
+  const error =
+    url.searchParams.get("error") ||
+    url.searchParams.get("error_description") ||
+    undefined;
+
+  // Completion path: broker redirected back with a token or error.
+  if (token || error || url.searchParams.has("done")) {
+    const html = renderPopupCompletionPage({
+      token,
+      error,
+      origin,
+    });
+    return new Response(html, {
+      status: 200,
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "cache-control": "no-store",
+      },
+    });
+  }
+
+  // Start path: redirect into OAuth.
+  if (providerId) {
+    const callbackURL = `${origin}/auth/popup?done=1`;
+    try {
+      // Prefer Better Auth's own oauth2 redirect when available.
+      const { auth, authConfigured } = await import("./server");
+      if (authConfigured && auth?.api?.signInSocial) {
+        // Generic OAuth path via better-auth client helper is client-side;
+        // here we build a same-origin redirect into /api/auth.
+        const authUrl = new URL("/api/auth/sign-in/oauth2", origin);
+        authUrl.searchParams.set("providerId", providerId);
+        authUrl.searchParams.set("callbackURL", callbackURL);
+        return Response.redirect(authUrl.toString(), 302);
+      }
+    } catch {
+      /* fall through to broker URL */
+    }
+
+    const brokerUrl = buildPopupAuthUrl(providerId, callbackURL);
+    return Response.redirect(brokerUrl, 302);
+  }
+
+  // Missing providerId and no completion params.
+  const html = renderPopupCompletionPage({
+    token: null,
+    error: "missing_provider",
+    origin,
+  });
+  return new Response(html, {
+    status: 400,
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+    },
+  });
+}
