@@ -16,19 +16,21 @@ import {
 } from "@/mainnet/model";
 import { Cost } from "./cost";
 import { Detail } from "./detail";
+import { Genesis } from "./genesis";
 import { Networks } from "./networks";
 import { Status } from "./status";
 import { Tape } from "./tape";
 import { Trace } from "./trace";
 import type { Selection, Size } from "./types";
 
-type View = "networks" | "tape" | "cost" | "trace";
+type View = "networks" | "tape" | "cost" | "trace" | "genesis";
 
 const VIEWS: { id: View; label: string }[] = [
   { id: "networks", label: "Networks" },
   { id: "tape", label: "Tape" },
   { id: "cost", label: "Cost" },
   { id: "trace", label: "Trace" },
+  { id: "genesis", label: "Genesis" },
 ];
 
 export function Desk() {
@@ -111,7 +113,8 @@ export function Desk() {
           </div>
           <p className="max-w-2xl text-sm text-pretty text-muted">
             Spots, tips, and a standard transfer cost from public reads. The tape is a local model
-            priced off those spots — not a chain feed.
+            priced off those spots — not a chain feed. Genesis sign-off stays offline and NO-GO by
+            default.
           </p>
           <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <label className="relative min-w-0 flex-1">
@@ -132,7 +135,7 @@ export function Desk() {
             </label>
             <nav
               aria-label="Desk sections"
-              className="grid grid-cols-4 gap-1 rounded-md border border-line bg-surface p-1 md:w-96"
+              className="grid grid-cols-5 gap-1 rounded-md border border-line bg-surface p-1 md:w-[28rem]"
             >
               {VIEWS.map((item) => {
                 const active = view === item.id;
@@ -143,7 +146,7 @@ export function Desk() {
                     aria-pressed={active}
                     onClick={() => setView(item.id)}
                     className={cn(
-                      "min-h-11 rounded-sm px-2 text-sm font-medium transition-colors duration-150",
+                      "min-h-11 rounded-sm px-1 text-sm font-medium transition-colors duration-150",
                       active ? "bg-elevated text-fg" : "text-muted hover:text-fg",
                     )}
                   >
@@ -187,11 +190,16 @@ export function Desk() {
             onOpen={(hash) => setSelection({ kind: "tx", hash })}
           />
         ) : null}
+        {view === "genesis" ? <Genesis /> : null}
         <p className="text-xs text-subtle">
-          {link === "linked" && snap
-            ? `Live reads: ${snap.reads.join(", ")}.`
-            : "Showing the desk card until public reads land."}{" "}
-          EVM cost is execution gas only. Rollups also pay a data fee this desk does not read.
+          {view === "genesis"
+            ? "Genesis panel is planning + attestation only. It does not launch mainnet or hold keys."
+            : link === "linked" && snap
+              ? `Live reads: ${snap.reads.join(", ")}.`
+              : "Showing the desk card until public reads land."}{" "}
+          {view !== "genesis"
+            ? "EVM cost is execution gas only. Rollups also pay a data fee this desk does not read."
+            : null}
         </p>
       </div>
 
@@ -208,7 +216,6 @@ export function Desk() {
     </main>
   );
 }
-
 
 function matches(row: Settlement, nets: NetView[], needle: string): boolean {
   if (!needle) return true;
